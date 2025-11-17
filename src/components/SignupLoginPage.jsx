@@ -1,14 +1,31 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
 import { FiMail, FiLock, FiUser } from "react-icons/fi";
+import { useAuth } from "../context/AuthContext.jsx";
 
 export function SignupLoginPage() {
   const [mode, setMode] = React.useState("login");
   const [form, setForm] = React.useState({ name: "", email: "", password: "" });
   const [showPwd, setShowPwd] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const [message, setMessage] = React.useState("");
+  const { login, signup, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
 
   const set = (k, v) => setForm((p) => ({ ...p, [k]: v }));
   const validEmail = (e) => /.+@.+\..+/.test(e);
+
+  React.useEffect(() => {
+    if (isAuthenticated && !loading && !message) {
+      navigate("/profile-setup", { replace: true });
+    }
+  }, [isAuthenticated, navigate, loading, message]);
+
+  React.useEffect(() => {
+    setError("");
+    setMessage("");
+  }, [mode]);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -16,9 +33,20 @@ export function SignupLoginPage() {
     if (!validEmail(form.email)) return alert("Please enter a valid email");
     if (!form.password || form.password.length < 6) return alert("Password must be at least 6 characters");
     setLoading(true);
+    setError("");
+    setMessage("");
     try {
-      await new Promise((r) => setTimeout(r, 900));
-      alert(`${mode === "login" ? "Logged in" : "Account created"} (demo)`);
+      if (mode === "login") {
+        await login(form.email, form.password);
+        setMessage("Welcome back! Redirecting to your dashboard...");
+      } else {
+        await signup(form.name, form.email, form.password);
+        setMessage("Account created! Let's finish setting up your profile.");
+      }
+      setForm({ name: "", email: "", password: "" });
+      setTimeout(() => navigate("/profile-setup"), 750);
+    } catch (err) {
+      setError(err.message || "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -59,6 +87,12 @@ export function SignupLoginPage() {
           </div>
 
           <button className="btn-primary auth-submit" type="submit" disabled={loading}>{loading ? (mode === "login" ? "Logging in..." : "Creating...") : (mode === "login" ? "Login" : "Create Account")}</button>
+
+          {(error || message) && (
+            <div className={`auth-feedback ${error ? "error" : "success"}`} role="status">
+              {error || message}
+            </div>
+          )}
 
           <div className="or">or continue with</div>
           <div className="auth-socials">
